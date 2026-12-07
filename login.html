@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>if(localStorage.getItem("zasmsTheme")==="waste")document.documentElement.classList.add("theme-waste");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZASMS | Command Login</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/wasteland.css') }}">
+</head>
+<body class="login-body">
+  <canvas id="fx"></canvas><div class="aurora"><i></i><i></i><i></i></div><div class="grid-floor"></div><div class="scan"></div><div id="glow"></div>
+  <div class="theme-float"><button id="themeBtn" type="button" title="Switch template"><i class="fa-solid fa-palette"></i></button></div>
+  <div class="rings"><i></i><i></i><i></i></div>
+  <div class="login-wrap">
+    <form class="login-card" method="post" action="/login" autocomplete="off">
+      <i class="fa-solid fa-biohazard bio"></i>
+      <h1>ZASMS</h1>
+      <p class="tag">SURVIVE TOGETHER // MANAGE RESOURCES // REBUILD HUMANITY</p>
+      {% if error %}<div class="login-error"><i class="fa-solid fa-triangle-exclamation"></i> {{ error }}</div>{% endif %}
+      <input type="hidden" name="csrf_token" value="{{ session.get('csrf', '') }}">
+      <div class="field"><label>Operator ID</label><input name="username" required autofocus maxlength="50"></div>
+      <div class="field"><label>Access Code</label><input name="password" type="password" required></div>
+      <button class="btn primary" style="width:100%;justify-content:center;padding:13px" type="submit"><i class="fa-solid fa-fingerprint"></i> AUTHENTICATE</button>
+    </form>
+  </div>
+  <script src="{{ url_for('static', filename='js/fx.js') }}"></script>
+</body>
+</html>

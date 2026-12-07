@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Survivors{% endblock %}
+{% block heading %}Survivor <span>Registry</span>{% endblock %}
+{% block content %}<div id="tbl"></div>{% endblock %}
+{% block scripts %}
+<script>
+const GENDERS=['Male','Female','Other'], EXP=['Novice','Intermediate','Expert','Veteran'],
+      HEALTH=['Healthy','Injured','Infected','Critical','Recovering'];
+new DataPage({
+  mount:'#tbl', endpoint:'/api/survivors', idKey:'survivor_id', nameKey:'full_name', title:'Survivor',
+  searchPlaceholder:'Search name, skill, shelter, contact...',
+  columns:[
+    {key:'survivor_id',label:'ID'},{key:'full_name',label:'Name'},
+    {key:'age',label:'Age',fmt:(v,r)=>`${esc(v)} / ${esc(r.gender[0])}`},
+    {key:'skill',label:'Skill'},{key:'experience_level',label:'Experience'},
+    {key:'shelter_name',label:'Shelter'},{key:'team_name',label:'Team',fmt:v=>v?esc(v):'<span style="color:var(--muted)">unassigned</span>'},
+    {key:'health_status',label:'Health',badge:true},{key:'joining_date',label:'Joined',fmt:fmtDate}],
+  filters:[{name:'skill',label:'Skills',optionsUrl:'skills'},{name:'health_status',label:'Health',options:HEALTH},
+           {name:'shelter_id',label:'Shelters',optionsUrl:'shelters'}],
+  fields:[
+    {name:'full_name',label:'Full name',required:true,maxlength:100},
+    {name:'age',label:'Age',type:'number',required:true,min:0,max:120},
+    {name:'gender',label:'Gender',type:'select',options:GENDERS,required:true},
+    {name:'contact_number',label:'Radio / contact',maxlength:30},
+    {name:'skill',label:'Skill',required:true,maxlength:50,placeholder:'Medic, Engineer, Fighter...'},
+    {name:'experience_level',label:'Experience',type:'select',options:EXP,required:true},
+    {name:'shelter_id',label:'Shelter',type:'select',optionsUrl:'shelters',blank:'-- none --'},
+    {name:'health_status',label:'Health',type:'select',options:HEALTH,required:true,default:'Healthy'},
+    {name:'joining_date',label:'Joining date',type:'date',required:true,defaultToday:true}],
+  onView: async (row)=>{
+    try{
+      const d=await api(`/api/survivors/${row.survivor_id}/profile`), s=d.survivor;
+      openModal(`Profile: ${s.full_name}`,`
+        <dl class="kv"><dt>Age / Gender</dt><dd>${esc(s.age)} / ${esc(s.gender)}</dd>
+        <dt>Skill</dt><dd>${esc(s.skill)} (${esc(s.experience_level)})</dd>
+        <dt>Contact</dt><dd>${esc(s.contact_number||'-')}</dd>
+        <dt>Shelter</dt><dd>${esc(s.shelter_name||'None')} ${s.shelter_location?`<small>(${esc(s.shelter_location)})</small>`:''}</dd>
+        <dt>Health</dt><dd>${badge(s.health_status)}</dd><dt>Joined</dt><dd>${fmtDate(s.joining_date)}</dd>
+        <dt>Team</dt><dd>${d.team?`${esc(d.team.team_name)} - ${esc(d.team.member_role)}`:'Not assigned'}</dd></dl>
+        <div class="section-title">Medical history</div>
+        ${tableHtml(['recorded_date','injury_type','infection_level','medical_status'],d.medical,{mini:true,
+          fmt:{recorded_date:fmtDate,infection_level:badge,medical_status:badge}})}
+        <div class="section-title">Mission participation (via team)</div>
+        ${tableHtml(['mission_name','mission_status','completion_status'],d.missions,{mini:true,fmt:{mission_status:badge,completion_status:badge}})}`,{wide:true});
+    }catch(e){toast(e.message,'error')}
+  }
+});
+</script>
+{% endblock %}

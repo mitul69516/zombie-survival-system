@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <script>if(localStorage.getItem("zasmsTheme")==="waste")document.documentElement.classList.add("theme-waste");</script>
+  <title>{% block title %}ZASMS{% endblock %} | Survival Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/wasteland.css') }}">
+</head>
+<body>
+  <canvas id="fx"></canvas><div class="aurora"><i></i><i></i><i></i></div><div class="grid-floor"></div><div class="scan"></div><div id="glow"></div>
+
+  <aside class="dock" id="sidebar">
+    <div class="logo"><i class="fa-solid fa-biohazard"></i><b>ZASMS</b></div>
+    <nav>
+      {% set items = [('dashboard','/','fa-gauge-high','Command Center'),('survivors','/survivors','fa-users','Survivors'),
+        ('shelters','/shelters','fa-house-chimney-crack','Shelter Intel'),('resources','/resources','fa-boxes-stacked','Resources'),
+        ('teams','/teams','fa-people-group','Survival Teams'),('missions','/missions','fa-crosshairs','Mission Control'),
+        ('medical','/medical','fa-staff-snake','Medical Intel'),('reports','/reports','fa-chart-line','Reports')] %}
+      {% for key, href, icon, label in items %}
+      <a class="nv {{ 'active' if active == key }}" href="{{ href }}"><i class="fa-solid {{ icon }}"></i><span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="foot">
+      <div class="who"><i class="fa-solid fa-user-shield"></i><span>{{ current_user }}<br>{{ role }}</span></div>
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit"><i class="fa-solid fa-power-off"></i><span>Logout</span></button></form>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="hud">
+      <button class="btn icon menu-btn" id="menuBtn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+      <h2>{% block heading %}{% endblock %}</h2>
+      <span class="chip"><span class="pulse"></span> ONLINE</span>
+      <span class="chip" id="clock">--</span>
+      <button id="themeBtn" title="Switch template" aria-label="Switch template"><i class="fa-solid fa-palette"></i></button>
+      <button class="bell" id="bell" aria-label="Alerts"><i class="fa-solid fa-bell"></i><span class="count">0</span></button>
+      <div class="alert-panel" id="alertPanel"></div>
+    </header>
+    <main class="content">{% block content %}{% endblock %}</main>
+  </div>
+
+  <div class="ticker"><div class="tag"><i class="fa-solid fa-tower-broadcast"></i> LIVE FEED</div><div class="track" id="trackTicker"></div></div>
+  <div id="toasts"></div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/fx.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

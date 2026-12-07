@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Medical{% endblock %}
+{% block heading %}Medical <span>Intelligence</span>{% endblock %}
+{% block content %}<div id="threat"></div><div id="tbl"></div>{% endblock %}
+{% block scripts %}
+<script>
+const INF=['None','Low','Moderate','High','Critical'], MST=['Under Treatment','Stable','Critical','Recovered','Quarantined'];
+loadAlerts().then(d=>{
+  const m=d.alerts.filter(a=>a.kind==='medical'&&a.level==='critical');
+  if(m.length) document.getElementById('threat').innerHTML=`<div class="threat-banner"><i class="fa-solid fa-biohazard"></i>
+    <strong>${m.length} CRITICAL MEDICAL CASE(S):</strong> ${m.map(a=>esc(a.title.replace('ZOMBIE THREAT: ',''))).join(', ')}</div>`;
+});
+new DataPage({
+  mount:'#tbl', endpoint:'/api/medical', idKey:'medical_id', nameKey:'injury_type', title:'Medical record',
+  searchPlaceholder:'Search survivor, injury, treatment...',
+  columns:[{key:'medical_id',label:'ID'},{key:'full_name',label:'Survivor'},{key:'shelter_name',label:'Shelter'},
+    {key:'injury_type',label:'Injury'},{key:'infection_level',label:'Infection',badge:true},
+    {key:'medical_status',label:'Status',badge:true},{key:'recorded_date',label:'Recorded',fmt:fmtDate}],
+  filters:[{name:'medical_status',label:'Status',options:MST},{name:'infection_level',label:'Infection',options:INF}],
+  fields:[{name:'survivor_id',label:'Survivor',type:'select',optionsUrl:'survivors',required:true},
+    {name:'injury_type',label:'Injury / condition',required:true,maxlength:120},
+    {name:'infection_level',label:'Infection level',type:'select',options:INF,required:true,default:'None'},
+    {name:'medical_status',label:'Medical status',type:'select',options:MST,required:true,default:'Under Treatment'},
+    {name:'recorded_date',label:'Recorded date',type:'date',required:true,defaultToday:true},
+    {name:'treatment',label:'Treatment',type:'textarea',maxlength:2000}],
+  rowActions:[{icon:'fa-clock-rotate-left',title:'Medical history',onClick:async(row)=>{
+    try{const d=await api(`/api/medical/survivor/${row.survivor_id}`);
+      openModal(`Medical history: ${row.full_name}`,tableHtml(['recorded_date','injury_type','infection_level','medical_status','treatment'],d.rows,
+        {mini:true,fmt:{recorded_date:fmtDate,infection_level:badge,medical_status:badge}}),{wide:true});}catch(e){toast(e.message,'error')}}}],
+  onView:(row)=>openModal(`Record #${row.medical_id}`,`<dl class="kv"><dt>Survivor</dt><dd>${esc(row.full_name)}</dd><dt>Injury</dt><dd>${esc(row.injury_type)}</dd>
+    <dt>Infection</dt><dd>${badge(row.infection_level)}</dd><dt>Status</dt><dd>${badge(row.medical_status)}</dd>
+    <dt>Treatment</dt><dd>${esc(row.treatment||'-')}</dd><dt>Recorded</dt><dd>${fmtDate(row.recorded_date)}</dd></dl>`)
+});
+</script>
+{% endblock %}

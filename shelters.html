@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Shelters{% endblock %}
+{% block heading %}Shelter <span>Intelligence</span>{% endblock %}
+{% block content %}<div id="tbl"></div>{% endblock %}
+{% block scripts %}
+<script>
+const SEC=['Low','Medium','High','Maximum'], STAT=['Active','Full','Compromised','Abandoned'];
+new DataPage({
+  mount:'#tbl', endpoint:'/api/shelters', idKey:'shelter_id', nameKey:'shelter_name', title:'Shelter',
+  searchPlaceholder:'Search shelter or location...',
+  columns:[
+    {key:'shelter_id',label:'ID'},{key:'shelter_name',label:'Shelter'},{key:'location',label:'Location'},
+    {key:'current_population',label:'Pop / Cap',fmt:(v,r)=>`<span style="font-family:var(--font-mono)">${esc(v)} / ${esc(r.capacity)}</span>`},
+    {key:'occupancy_pct',label:'Occupancy',fmt:(v,r)=>bar(v)+(v>=90?'<span class="badge b-red b-pulse">OVERCROWDED</span>':'')},
+    {key:'free_slots',label:'Free'},{key:'security_level',label:'Security',badge:true},{key:'shelter_status',label:'Status',badge:true}],
+  filters:[{name:'shelter_status',label:'Status',options:STAT},{name:'security_level',label:'Security',options:SEC}],
+  fields:[
+    {name:'shelter_name',label:'Shelter name',required:true,maxlength:100},
+    {name:'location',label:'Location',required:true,maxlength:150},
+    {name:'capacity',label:'Capacity',type:'number',required:true,min:1,max:100000},
+    {name:'security_level',label:'Security level',type:'select',options:SEC,required:true,default:'Medium'},
+    {name:'shelter_status',label:'Status',type:'select',options:STAT,required:true,default:'Active'}],
+  rowActions:[{icon:'fa-user-plus',title:'Assign survivor',onClick:(row,pg)=>formModal({
+      title:`Assign survivor to ${row.shelter_name}`,submitLabel:'Assign',
+      fields:[{name:'survivor_id',label:'Survivor',type:'select',optionsUrl:'survivors',required:true}],
+      onSubmit:async d=>{const r=await api(`/api/survivors/${d.survivor_id}/assign-shelter`,{method:'POST',body:{shelter_id:row.shelter_id}});
+        toast(r.message);pg.load();}})}],
+  onView: async (row)=>{
+    try{
+      const d=await api(`/api/shelters/${row.shelter_id}/detail`), s=d.shelter;
+      openModal(s.shelter_name,`<dl class="kv"><dt>Location</dt><dd>${esc(s.location)}</dd>
+        <dt>Occupancy</dt><dd>${bar(s.occupancy_pct)}</dd><dt>Flag</dt><dd>${badge(s.occupancy_flag)}</dd></dl>
+        <div class="section-title">Residents (${d.residents.length})</div>
+        ${tableHtml(['full_name','skill','health_status'],d.residents,{mini:true,fmt:{health_status:badge}})}
+        <div class="section-title">Inventory</div>
+        ${tableHtml(['resource_name','available_quantity','unit','minimum_stock_level','stock_status'],d.stock,{mini:true,fmt:{stock_status:badge}})}`,{wide:true});
+    }catch(e){toast(e.message,'error')}
+  }
+});
+</script>
+{% endblock %}

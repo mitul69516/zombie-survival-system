@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Missions{% endblock %}
+{% block heading %}Mission <span>Control</span>{% endblock %}
+{% block content %}<div id="tbl"></div>{% endblock %}
+{% block scripts %}
+<script>
+const MTYPES=['Supply Run','Rescue','Reconnaissance','Medical Supply','Fortification','Extermination','Evacuation'],
+ PRIO=['Low','Medium','High','Critical'], MSTAT=['Planned','In Progress','Completed','Failed','Aborted'],
+ ASTAT=['Assigned','In Progress','Completed','Failed'];
+let page;
+async function openMission(id){
+  const d=await api(`/api/missions/${id}/detail`), m=d.mission;
+  const o=openModal(m.mission_name,`
+    <dl class="kv"><dt>Type / Priority</dt><dd>${esc(m.mission_type)} ${badge(m.priority)}</dd>
+    <dt>Location</dt><dd>${esc(m.mission_location)}</dd><dt>Status</dt><dd>${badge(m.mission_status)}</dd>
+    <dt>Dates</dt><dd>${fmtDate(m.start_date)} &rarr; ${fmtDate(m.end_date)}</dd>
+    <dt>Outcome</dt><dd>${esc(m.outcome||'Pending')}</dd></dl>
+    <div class="section-title">Assigned teams</div>
+    <div class="table-wrap"><table class="mini"><thead><tr><th>Team</th><th>Type</th><th>Assigned</th><th>Progress</th><th></th></tr></thead><tbody>
+    ${d.assignments.map(a=>`<tr><td>${esc(a.team_name)}</td><td>${esc(a.team_type)}</td><td>${fmtDate(a.assigned_date)}</td>
+      <td><select data-as="${a.assignment_id}" style="width:auto;padding:5px">${optionsHtml(ASTAT,a.completion_status)}</select></td>
+      <td class="actions"><button class="btn sm danger" data-rm="${a.assignment_id}"><i class="fa-solid fa-xmark"></i></button></td></tr>`).join('')
+      ||'<tr><td colspan="5" class="empty">No teams assigned yet.</td></tr>'}</tbody></table></div>`,{wide:true});
+  o.querySelectorAll('[data-as]').forEach(s=>s.onchange=async()=>{
+    try{toast((await api(`/api/assignments/${s.dataset.as}`,{method:'PUT',body:{completion_status:s.value}})).message);page.load();}catch(e){toast(e.message,'error')}});
+  o.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+    if(!await confirmDialog('Remove this team from the mission?','Remove'))return;
+    try{toast((await api(`/api/assignments/${b.dataset.rm}`,{method:'DELETE'})).message);await openMission(id);page.load();}catch(e){toast(e.message,'error')}});
+}
+const open=(r)=>['Planned','In Progress'].includes(r.mission_status);
+page=new DataPage({
+  mount:'#tbl', endpoint:'/api/missions', idKey:'mission_id', nameKey:'mission_name', title:'Mission',
+  searchPlaceholder:'Search mission, location, team...',
+  columns:[{key:'mission_id',label:'ID'},{key:'mission_name',label:'Mission'},{key:'mission_type',label:'Type'},
+    {key:'mission_location',label:'Location'},{key:'priority',label:'Priority',badge:true},
+    {key:'start_date',label:'Start',fmt:fmtDate},{key:'mission_status',label:'Status',badge:true},
+    {key:'assigned_teams',label:'Teams',fmt:v=>esc(v||'-')}],
+  filters:[{name:'mission_status',label:'Status',options:MSTAT},{name:'priority',label:'Priority',options:PRIO},{name:'mission_type',label:'Types',options:MTYPES}],
+  fields:[{name:'mission_name',label:'Mission name',required:true,maxlength:150,full:true},
+    {name:'mission_type',label:'Type',type:'select',options:MTYPES,required:true},
+    {name:'mission_location',label:'Location',required:true,maxlength:150},
+    {name:'priority',label:'Priority',type:'select',options:PRIO,required:true,default:'Medium'},
+    {name:'mission_status',label:'Status',type:'select',options:MSTAT,required:true,default:'Planned'},
+    {name:'start_date',label:'Start date',type:'date',required:true,defaultToday:true},
+    {name:'end_date',label:'End date',type:'date'},
+    {name:'outcome',label:'Outcome / notes',type:'textarea',maxlength:2000}],
+  rowActions:[
+    {icon:'fa-people-group',title:'Assign team',show:open,onClick:(row,pg)=>formModal({title:`Assign team to ${row.mission_name}`,submitLabel:'Assign',
+      fields:[{name:'team_id',label:'Team',type:'select',optionsUrl:'teams',required:true}],
+      onSubmit:async d=>{toast((await api(`/api/missions/${row.mission_id}/assign`,{method:'POST',body:d})).message);pg.load();}})},
+    {icon:'fa-flag-checkered',title:'Record outcome / close',show:open,onClick:(row,pg)=>formModal({title:`Close: ${row.mission_name}`,submitLabel:'Close mission',
+      fields:[{name:'status',label:'Result',type:'select',options:['Completed','Failed','Aborted'],required:true,default:'Completed'},
+              {name:'outcome',label:'Outcome report',type:'textarea',required:true,maxlength:2000}],
+      onSubmit:async d=>{toast((await api(`/api/missions/${row.mission_id}/close`,{method:'POST',body:d})).message);pg.load();}})}],
+  onView:(row)=>openMission(row.mission_id).catch(e=>toast(e.message,'error'))
+});
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Resources{% endblock %}
+{% block heading %}Resource <span>Management</span>{% endblock %}
+{% block content %}
+<div class="tabs" id="tabs">
+  <button class="tab active" data-t="inv">Live Inventory</button><button class="tab" data-t="alerts">Low-Stock Alerts</button>
+  <button class="tab" data-t="ledger">Transaction Ledger</button><button class="tab" data-t="catalog">Resource Catalog</button>
+</div>
+<div class="tab-pane active" id="t-inv"><div id="inv"></div></div>
+<div class="tab-pane" id="t-alerts"><div id="alertsBox"></div></div>
+<div class="tab-pane" id="t-ledger"><div id="ledger"></div></div>
+<div class="tab-pane" id="t-catalog"><div id="catalog"></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const CATS=['Food','Water','Medicine','Weapons','Fuel','Equipment'];
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab,.tab-pane').forEach(e=>e.classList.remove('active'));
+  t.classList.add('active'); document.getElementById('t-'+t.dataset.t).classList.add('active');
+  if(t.dataset.t==='alerts') loadLow();
+});
+async function loadLow(){
+  const d=await api('/api/reports/low_stock');
+  document.getElementById('alertsBox').innerHTML=
+   `<div class="toolbar"><strong style="font-family:var(--font-head);letter-spacing:.08em">${d.rows.length} RESOURCES BELOW MINIMUM</strong>
+    <a class="btn" href="/api/reports/low_stock?format=csv"><i class="fa-solid fa-file-csv"></i> Export CSV</a></div>`+
+   tableHtml(d.columns,d.rows,{fmt:{severity:badge,stock_pct:v=>esc(v)+'%'}});
+}
+const refresh=()=>{inv.load();ledger.load();};
+const txFields=[
+  {name:'shelter_id',label:'Shelter',type:'select',optionsUrl:'shelters',required:true},
+  {name:'resource_id',label:'Resource',type:'select',optionsUrl:'resources',required:true},
+  {name:'quantity',label:'Quantity',type:'number',required:true,min:1,max:1000000},
+  {name:'description',label:'Description',maxlength:255,placeholder:'e.g. Warehouse haul / daily rations'}];
+const inv=new DataPage({
+  mount:'#inv', endpoint:'/api/inventory', idKey:'inventory_id', title:'Stock', readOnly:true, perPage:12,
+  searchPlaceholder:'Search shelter or resource...',
+  columns:[{key:'shelter_name',label:'Shelter'},{key:'resource_name',label:'Resource'},{key:'resource_category',label:'Category'},
+    {key:'available_quantity',label:'In stock',fmt:(v,r)=>`<span style="font-family:var(--font-mono)">${esc(v)} ${esc(r.unit)}</span>`},
+    {key:'minimum_stock_level',label:'Minimum'},{key:'stock_status',label:'Status',badge:true},
+    {key:'last_updated',label:'Updated',fmt:v=>esc(String(v).slice(0,16))}],
+  filters:[{name:'shelter_id',label:'Shelters',optionsUrl:'shelters'},{name:'resource_category',label:'Categories',options:CATS},
+           {name:'stock_status',label:'Stock status',options:['CRITICAL','LOW','OK']}],
+  extraButtons:[
+   {icon:'fa-truck-ramp-box',label:'Collection',onClick:()=>formModal({title:'Record collection',submitLabel:'Record',fields:txFields,
+     onSubmit:async d=>{const r=await api('/api/transactions/record',{method:'POST',body:{...d,transaction_type:'Collection'}});toast(r.message,r.warning?'warn':'success');refresh();}})},
+   {icon:'fa-utensils',label:'Consumption',onClick:()=>formModal({title:'Record consumption',submitLabel:'Record',fields:txFields,
+     onSubmit:async d=>{const r=await api('/api/transactions/record',{method:'POST',body:{...d,transaction_type:'Consumption'}});toast(r.message,r.warning?'warn':'success');refresh();}})},
+   {icon:'fa-right-left',label:'Transfer',onClick:()=>formModal({title:'Transfer between shelters',submitLabel:'Transfer',fields:[
+     {name:'from_shelter',label:'From shelter',type:'select',optionsUrl:'shelters',required:true},
+     {name:'to_shelter',label:'To shelter',type:'select',optionsUrl:'shelters',required:true},
+     {name:'resource_id',label:'Resource',type:'select',optionsUrl:'resources',required:true},
+     {name:'quantity',label:'Quantity',type:'number',required:true,min:1,max:1000000},
+     {name:'note',label:'Note',maxlength:100,full:true}],
+     onSubmit:async d=>{toast((await api('/api/transactions/transfer',{method:'POST',body:d})).message);refresh();}})}]
+});
+const ledger=new DataPage({
+  mount:'#ledger', endpoint:'/api/transactions', idKey:'transaction_id', title:'Transaction', readOnly:true, perPage:12,
+  searchPlaceholder:'Search shelter, resource, description...',
+  columns:[{key:'transaction_id',label:'#'},{key:'transaction_date',label:'Date',fmt:v=>esc(String(v).slice(0,16))},
+    {key:'shelter_name',label:'Shelter'},{key:'resource_name',label:'Resource'},
+    {key:'transaction_type',label:'Type',badge:true},{key:'quantity',label:'Qty',fmt:(v,r)=>`${esc(v)} ${esc(r.unit)}`},
+    {key:'description',label:'Description'}],
+  filters:[{name:'shelter_id',label:'Shelters',optionsUrl:'shelters'},
+           {name:'transaction_type',label:'Types',options:['Collection','Consumption','Transfer In','Transfer Out']},
+           {name:'resource_category',label:'Categories',options:CATS}]
+});
+new DataPage({
+  mount:'#catalog', endpoint:'/api/resources', idKey:'resource_id', nameKey:'resource_name', title:'Resource',
+  searchPlaceholder:'Search resource...',
+  columns:[{key:'resource_id',label:'ID'},{key:'resource_name',label:'Resource'},{key:'resource_category',label:'Category'},
+    {key:'unit',label:'Unit'},{key:'minimum_stock_level',label:'Minimum stock'},{key:'total_stock',label:'Total in all shelters'}],
+  filters:[{name:'resource_category',label:'Categories',options:CATS}],
+  fields:[{name:'resource_name',label:'Resource name',required:true,maxlength:100},
+    {name:'resource_category',label:'Category',type:'select',options:CATS,required:true},
+    {name:'unit',label:'Unit',required:true,maxlength:20,placeholder:'kg, litres, units...'},
+    {name:'minimum_stock_level',label:'Minimum stock level',type:'number',required:true,min:0}],
+  onChange:()=>{refresh()}
+});
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Command Center{% endblock %}
+{% block heading %}Command Center{% endblock %}
+{% block content %}
+<section class="grid bento">
+  <div class="card b-hero">
+    <div class="gauge" id="gauge">
+      <svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="90" fill="none" stroke-width="12"/>
+        <circle class="val" id="gVal" cx="100" cy="100" r="90" fill="none" stroke-width="12" stroke="currentColor" stroke-dasharray="565.5" stroke-dashoffset="565.5"/></svg>
+      <div class="mid"><b id="gNum">0</b><small>SURVIVAL INDEX</small></div>
+    </div>
+    <div class="hero-mid">
+      <small style="font:11px var(--font-mono);letter-spacing:.2em;color:var(--muted)">GLOBAL THREAT LEVEL</small>
+      <div class="lvl" id="lvl">SCANNING</div>
+      <p id="lvlTxt">Analysing infections, critical stock alerts and active missions...</p>
+    </div>
+    <div class="radar" id="radar"><div class="sweep"></div></div>
+  </div>
+
+  <div class="b-side">
+    <div class="card vital tilt" style="--c:var(--lime)"><div class="ic"><i class="fa-solid fa-users"></i></div>
+      <div><div class="n" data-stat="total_survivors">0</div><small>Survivors alive</small></div></div>
+    <div class="card vital tilt" style="--c:var(--red)"><div class="ic"><i class="fa-solid fa-biohazard"></i></div>
+      <div><div class="n" data-stat="infected_survivors">0</div><small>Infected / critical</small></div></div>
+    <div class="card vital tilt" style="--c:var(--amber)"><div class="ic"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <div><div class="n" data-stat="critical_alerts">0</div><small>Critical stock alerts</small></div></div>
+  </div>
+
+  {% set tiles = [('active_shelters','Active Shelters','fa-house-chimney-crack','var(--cyan)'),
+    ('available_resources','Resource Types','fa-boxes-stacked','var(--lime)'),
+    ('active_teams','Survival Teams','fa-people-group','var(--violet)'),
+    ('ongoing_missions','Ongoing Missions','fa-crosshairs','var(--blue)'),
+    ('completed_missions','Missions Completed','fa-flag-checkered','var(--magenta)'),
+    ('total_survivors','Total Survivors','fa-user-shield','var(--cyan)'),
+    ('infected_survivors','Infected Survivors','fa-virus','var(--red)'),
+    ('critical_alerts','Resource Alerts','fa-bolt','var(--amber)')] %}
+  {% for key, label, icon, color in tiles %}
+  <div class="card tile span3 tilt" style="--c:{{ color }}">
+    <div class="top"><small>{{ label }}</small><i class="fa-solid {{ icon }} ic"></i></div>
+    <div class="n" data-stat="{{ key }}">0</div><div class="spark"></div>
+  </div>
+  {% endfor %}
+
+  <div class="card span12"><h3><i class="fa-solid fa-house-chimney-crack"></i> Shelter capacity - live occupancy rings</h3><div class="shelters" id="shelterRings"></div></div>
+
+  <div class="card span8"><h3><i class="fa-solid fa-fire-flame-curved"></i> Monthly resource consumption</h3><div class="chart-box"><canvas id="cCons"></canvas></div></div>
+  <div class="card span4"><h3><i class="fa-solid fa-staff-snake"></i> Medical condition distribution</h3><div class="chart-box"><canvas id="cHealth"></canvas></div></div>
+  <div class="card span4"><h3><i class="fa-solid fa-chart-pie"></i> Mission success</h3><div class="chart-box"><canvas id="cMission"></canvas></div></div>
+  <div class="card span4"><h3><i class="fa-solid fa-boxes-stacked"></i> Resources by category</h3><div class="chart-box"><canvas id="cRes"></canvas></div></div>
+  <div class="card span4"><h3><i class="fa-solid fa-house"></i> Population vs capacity</h3><div class="chart-box"><canvas id="cPop"></canvas></div></div>
+  <div class="card span12" style="padding:0"><h3 style="padding:20px 20px 0"><i class="fa-solid fa-skull-crossbones"></i> Zombie threat alerts</h3>
+    <div id="threatFeed" style="max-height:320px;overflow:auto"></div></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

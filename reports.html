@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports &amp; <span>Analytics</span>{% endblock %}
+{% block content %}
+<div class="tabs" id="rtabs">
+  {% for key, title in reports %}<button class="tab {{ 'active' if loop.first }}" data-r="{{ key }}">{{ title }}</button>{% endfor %}
+</div>
+<div class="toolbar"><h3 id="rTitle" style="flex:1"></h3>
+  <a class="btn primary" id="csvBtn" href="#"><i class="fa-solid fa-file-csv"></i> Export CSV</a></div>
+<div id="rBody"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function show(name){
+  document.querySelectorAll('#rtabs .tab').forEach(t=>t.classList.toggle('active',t.dataset.r===name));
+  try{
+    const d=await api(`/api/reports/${name}`);
+    document.getElementById('rTitle').textContent=d.title;
+    document.getElementById('csvBtn').href=`/api/reports/${name}?format=csv`;
+    document.getElementById('rBody').innerHTML=tableHtml(d.columns,d.rows,{fmt:{
+      occupancy_flag:badge,severity:badge,shelter_status:badge,mission_status:badge,medical_status:badge,infection_level:badge,
+      occupancy_pct:v=>bar(v)}});
+  }catch(e){toast(e.message,'error')}
+}
+document.querySelectorAll('#rtabs .tab').forEach(t=>t.onclick=()=>show(t.dataset.r));
+show(document.querySelector('#rtabs .tab').dataset.r);
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Teams{% endblock %}
+{% block heading %}Survival <span>Teams</span>{% endblock %}
+{% block content %}<div id="tbl"></div>{% endblock %}
+{% block scripts %}
+<script>
+const TYPES=['Scavenger','Medical','Combat','Recon','Engineering','Rescue'], ROLES=['Medic','Scout','Fighter','Engineer','Support'];
+let page;
+async function openTeam(id){
+  const d=await api(`/api/teams/${id}/detail`), t=d.team;
+  const unassigned=await lookup('unassigned',true);
+  const o=openModal(`${t.team_name} - composition`,`
+    <dl class="kv"><dt>Type</dt><dd>${esc(t.team_type)}</dd><dt>Base</dt><dd>${esc(t.shelter_name)}</dd>
+    <dt>Leader</dt><dd>${esc(t.leader_name||'-- none assigned --')}</dd></dl>
+    <div class="section-title">Members (${d.members.length})</div>
+    <div class="table-wrap"><table class="mini"><thead><tr><th>Name</th><th>Skill</th><th>Role</th><th>Health</th><th></th></tr></thead><tbody>
+    ${d.members.map(m=>`<tr><td>${esc(m.full_name)}</td><td>${esc(m.skill)}</td><td>${esc(m.member_role)}</td><td>${badge(m.health_status)}</td>
+      <td class="actions"><button class="btn sm danger" data-rm="${m.survivor_id}" title="Remove"><i class="fa-solid fa-user-minus"></i></button></td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">No members</td></tr>'}</tbody></table></div>
+    <div class="section-title">Add member</div>
+    <div class="form-grid"><select id="addSv">${optionsHtml(unassigned,'','-- unassigned survivors --')}</select>
+    <select id="addRole">${optionsHtml(ROLES,'Support')}</select></div>
+    <button class="btn primary" id="addBtn" style="margin-top:12px"><i class="fa-solid fa-user-plus"></i> Add to team</button>
+    <div class="section-title">Mission record</div>
+    ${tableHtml(['mission_name','priority','completion_status'],d.missions,{mini:true,fmt:{priority:badge,completion_status:badge}})}`,{wide:true});
+  o.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+    if(!await confirmDialog('Remove this member from the team?','Remove'))return;
+    try{toast((await api(`/api/teams/${id}/members/${b.dataset.rm}`,{method:'DELETE'})).message);await openTeam(id);page.load();}catch(e){toast(e.message,'error')}});
+  o.querySelector('#addBtn').onclick=async()=>{
+    const sv=o.querySelector('#addSv').value; if(!sv){toast('Choose a survivor','error');return}
+    try{toast((await api(`/api/teams/${id}/members`,{method:'POST',body:{survivor_id:sv,member_role:o.querySelector('#addRole').value}})).message);
+      await openTeam(id);page.load();}catch(e){toast(e.message,'error')}};
+}
+page=new DataPage({
+  mount:'#tbl', endpoint:'/api/teams', idKey:'team_id', nameKey:'team_name', title:'Team',
+  searchPlaceholder:'Search team, leader, shelter...',
+  columns:[{key:'team_id',label:'ID'},{key:'team_name',label:'Team'},{key:'team_type',label:'Type'},
+    {key:'leader_name',label:'Leader',fmt:v=>v?esc(v):'<span class="badge b-red">NO LEADER</span>'},
+    {key:'shelter_name',label:'Base shelter'},{key:'member_count',label:'Members'},{key:'missions_completed',label:'Missions won'}],
+  filters:[{name:'team_type',label:'Types',options:TYPES},{name:'shelter_id',label:'Shelters',optionsUrl:'shelters'}],
+  fields:[{name:'team_name',label:'Team name',required:true,maxlength:100},
+    {name:'team_type',label:'Team type',type:'select',options:TYPES,required:true},
+    {name:'leader_id',label:'Team leader',type:'select',optionsUrl:'survivors',blank:'-- no leader --'},
+    {name:'shelter_id',label:'Base shelter',type:'select',optionsUrl:'shelters',required:true}],
+  onView:(row)=>openTeam(row.team_id).catch(e=>toast(e.message,'error'))
+});
+</script>
+{% endblock %}
